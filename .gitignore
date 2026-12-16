@@ -1,0 +1,24 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Node
+node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug/log*
+
+# Sample Logs
+backend/sample_logs/*.log
+backend/sample_logs/*.txt
+
+# ENV
+.env
+.env.*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
