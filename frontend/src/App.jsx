@@ -55,6 +55,75 @@ function MetricCard({ icon: Icon, label, value, detail, tone }) {
   )
 }
 
+function ProcessorActivity({ mode, workers, totalCores, chunkSize }) {
+  const [elapsed, setElapsed] = useState(0)
+
+  useEffect(() => {
+    const start = performance.now()
+    const timer = setInterval(() => {
+      setElapsed((performance.now() - start) / 1000)
+    }, 100)
+    return () => clearInterval(timer)
+  }, [mode])
+
+  const coreCount = Math.max(1, Math.min(16, totalCores || 1))
+  const activeCount = mode === 'benchmark' ? coreCount : Math.min(coreCount, workers)
+  const cores = Array.from({ length: coreCount }, (_, i) => i)
+
+  return (
+    <div className="cpu-activity-card" role="status" aria-live="polite">
+      <div className="cpu-chip-wrap" aria-hidden="true">
+        <div className="cpu-orbit" />
+        <div className="cpu-pins cpu-pins-top"><i /><i /><i /></div>
+        <div className="cpu-pins cpu-pins-bottom"><i /><i /><i /></div>
+        <div className="cpu-pins cpu-pins-left"><i /><i /><i /></div>
+        <div className="cpu-pins cpu-pins-right"><i /><i /><i /></div>
+        <div className="cpu-die">
+          <Cpu size={24} className="cpu-die-icon" />
+        </div>
+      </div>
+
+      <div className="cpu-activity-body">
+        <div className="cpu-activity-top">
+          <span className="cpu-live-dot" />
+          <strong>
+            {mode === 'benchmark'
+              ? 'Benchmark sweep sedang berjalan…'
+              : `Memproses paralel di ${workers} worker core…`}
+          </strong>
+          <span className="cpu-timer">{elapsed.toFixed(1)}s</span>
+        </div>
+        <p>
+          {mode === 'benchmark'
+            ? `Menguji Sequential → ThreadPool (GIL) → ProcessPool (1–${coreCount}P) · chunk ~${format(chunkSize)} baris.`
+            : `Byte-offset chunking (~${format(chunkSize)} baris/chunk) · cek terminal Flask untuk log PID real-time.`}
+        </p>
+        <div className="cpu-progress-track">
+          <div className="cpu-progress-bar" />
+        </div>
+      </div>
+
+      <div className="core-matrix" aria-label={`${activeCount} dari ${coreCount} core aktif`}>
+        <span className="core-matrix-label">CORE LED · {activeCount}/{coreCount}</span>
+        <div className="core-grid">
+          {cores.map((idx) => {
+            const active = idx < activeCount
+            return (
+              <span
+                key={idx}
+                className={`core-led ${active ? 'active' : ''} ${mode === 'benchmark' && active ? 'wave' : ''}`}
+                style={active ? { animationDelay: `${idx * 0.14}s` } : undefined}
+              >
+                C{idx + 1}
+              </span>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function App() {
   const [health, setHealth] = useState({ cpu_count: 1, server_pid: '—', platform: '', python_version: '' })
   const [samples, setSamples] = useState([])
@@ -286,7 +355,7 @@ export default function App() {
 
           <section className="panel config-panel">
             <div className="panel-heading">
-              <div className="heading-icon violet"><Cpu size={17} /></div>
+              <div className={`heading-icon violet ${busy ? 'cpu-live' : ''}`}><Cpu size={17} /></div>
               <div>
                 <h2>Konfigurasi proses</h2>
                 <p>Atur parameter komputasi paralel (byte-offset chunking)</p>
@@ -376,12 +445,12 @@ export default function App() {
           </div>
         )}
         {busy && (
-          <div className="loading-note">
-            <LoaderCircle className="spin" size={17} />
-            {benchmarking
-              ? `Menjalankan benchmark sweep (Sequential, ThreadPool, dan ProcessPool 1–${health.cpu_count} worker)...`
-              : `Memproses chunk log pada ${workers} worker terpisah. Cek terminal Flask untuk log PID real-time.`}
-          </div>
+          <ProcessorActivity
+            mode={benchmarking ? 'benchmark' : 'analyze'}
+            workers={workers}
+            totalCores={health.cpu_count}
+            chunkSize={chunkSize}
+          />
         )}
 
         <section className="results-section">
